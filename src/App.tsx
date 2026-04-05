@@ -5,7 +5,11 @@ import { unlockAudio } from './lib/audioTokens';
 import './index.css';
 
 function App() {
+  const [language, setLanguage] = useState<'en-US' | 'ja-JP'>('en-US');
   const [logs, setLogs] = useState<{role: 'user' | 'assistant', text: string}[]>([]);
+  
+  const languageRef = useRef(language);
+  useEffect(() => { languageRef.current = language; }, [language]);
   
   // TTS Queue handling
   const ttsQueueCount = useRef(0);
@@ -26,13 +30,14 @@ function App() {
     });
 
     const utterance = new SpeechSynthesisUtterance(sentence);
+    utterance.lang = languageRef.current;
     ttsQueueCount.current += 1;
 
     utterance.onend = () => {
       ttsQueueCount.current -= 1;
       // If no more utterances in queue and LLM finished generating
       if (ttsQueueCount.current === 0 && !isGeneratingRef.current) {
-         voice.transitionToListening();
+         voiceRef.current?.transitionToListening();
       }
     };
     
@@ -40,7 +45,7 @@ function App() {
       console.warn("TTS Error", e);
       ttsQueueCount.current -= 1;
       if (ttsQueueCount.current === 0 && !isGeneratingRef.current) {
-        voice.transitionToListening();
+        voiceRef.current?.transitionToListening();
       }
     };
 
@@ -55,6 +60,7 @@ function App() {
     
     llm.generateResponseStream(
       text,
+      language,
       () => {
         // First chunk started
         voice.transitionToSpeaking();
@@ -73,8 +79,12 @@ function App() {
 
   const voice = useVoiceMachine({
     onSpeechResult: handleSpeechResult,
-    inactivityTimeoutMs: 180000 // 3 minutes auto-stop
+    inactivityTimeoutMs: 180000, // 3 minutes auto-stop
+    language
   });
+  
+  const voiceRef = useRef(voice);
+  useEffect(() => { voiceRef.current = voice; }, [voice]);
 
   const handleStartInteraction = () => {
     unlockAudio();
@@ -114,8 +124,18 @@ function App() {
     <div className="App dark-theme">
       <header className="app-header">
         <h1>Voice Assistant</h1>
-        <div className="status-badge">
-          Status: <span className={`state-${voice.state.toLowerCase()}`}>{voice.state}</span>
+        <div className="header-controls">
+          <select 
+            className="language-select" 
+            value={language} 
+            onChange={(e) => setLanguage(e.target.value as 'en-US' | 'ja-JP')}
+          >
+            <option value="en-US">English</option>
+            <option value="ja-JP">Japanese</option>
+          </select>
+          <div className="status-badge">
+            Status: <span className={`state-${voice.state.toLowerCase()}`}>{voice.state}</span>
+          </div>
         </div>
       </header>
 

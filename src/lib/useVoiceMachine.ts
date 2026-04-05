@@ -5,9 +5,10 @@ export type MachineState = 'IDLE' | 'LISTENING' | 'THINKING' | 'SPEAKING';
 interface UseVoiceMachineProps {
   onSpeechResult: (text: string) => void;
   inactivityTimeoutMs?: number;
+  language: 'en-US' | 'ja-JP';
 }
 
-export function useVoiceMachine({ onSpeechResult, inactivityTimeoutMs = 180000 }: UseVoiceMachineProps) {
+export function useVoiceMachine({ onSpeechResult, inactivityTimeoutMs = 180000, language }: UseVoiceMachineProps) {
   const [state, setState] = useState<MachineState>('IDLE');
   const [transcript, setTranscript] = useState('');
   
@@ -48,7 +49,8 @@ export function useVoiceMachine({ onSpeechResult, inactivityTimeoutMs = 180000 }
     const recognition = new SpeechRecognition();
     recognition.continuous = false; // Sentence by sentence
     recognition.interimResults = true;
-    recognition.lang = 'en-US';
+    // initial lang, will be synced by the effect below
+    recognition.lang = language;
 
     recognition.onresult = (event: any) => {
       let finalTranscript = '';
@@ -106,6 +108,13 @@ export function useVoiceMachine({ onSpeechResult, inactivityTimeoutMs = 180000 }
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
   }, [onSpeechResult, resetInactivityTimeout]); // Do NOT depend on 'state'
+
+  // Sync language to the recognition instance
+  useEffect(() => {
+    if (recognitionRef.current) {
+      recognitionRef.current.lang = language;
+    }
+  }, [language]);
 
   // Handle explicitly triggering listening
   useEffect(() => {

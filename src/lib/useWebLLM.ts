@@ -74,20 +74,26 @@ export function useWebLLM(onSentenceComplete: (sentence: string) => void) {
 
   const generateResponseStream = useCallback(async (
     text: string, 
+    language: 'en-US' | 'ja-JP',
     onStartResponse: () => void,
     onComplete: () => void
   ) => {
     if (!engineRef.current) return;
 
     try {
+      const systemPrompt = language === 'ja-JP' 
+        ? 'You are a helpful, succinct AI voice assistant. Speak short sentences entirely in Japanese.'
+        : 'You are a helpful, succinct AI voice assistant. Speak short sentences entirely in English.';
+
       const messages: webllm.ChatCompletionMessageParam[] = [
-        { role: 'system', content: 'You are a helpful, succinct AI voice assistant. Speak short sentences.' },
+        { role: 'system', content: systemPrompt },
         { role: 'user', content: text }
       ];
 
       const chunks = await engineRef.current.chat.completions.create({
         messages,
         temperature: 0.7,
+        max_tokens: 100, // Short responses for the voice assistant
         stream: true,
       });
 
